@@ -1,0 +1,474 @@
+openapi: 3.0.0
+
+info:
+  title: API кинотеатра «Искорка»
+  description: |
+    API системы онлайн-расписания и бронирования билетов кинотеатра «Искорка».
+    Позволяет:
+    - получать список сеансов,
+    - проверять наличие мест,
+    - бронировать билеты,
+    - отменять бронь,
+    - изменять время сеанса (для администратора).
+  version: 1.1.0
+  contact:
+    name: Администрация кинотеатра
+    email: admin@iskorka-kino.ru
+
+servers:
+  - url: https://api.iskorka-kino.ru/v1
+    description: Production сервер
+  - url: http://localhost:3000/v1
+    description: Локальный сервер разработки
+
+tags:
+  - name: Сеансы
+    description: Операции с сеансами
+  - name: Места
+    description: Проверка доступности мест
+  - name: Бронирования
+    description: Управление бронированиями
+  - name: Администрирование
+    description: Операции администратора
+
+paths:
+
+  /sessions:
+    get:
+      tags:
+        - Сеансы
+      summary: Получить список сеансов
+      operationId: getSessions
+
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Номер страницы
+          schema:
+            type: integer
+            example: 1
+
+        - name: pageSize
+          in: query
+          required: false
+          description: Количество элементов на странице
+          schema:
+            type: integer
+            example: 10
+
+      responses:
+        '200':
+          description: Список сеансов успешно получен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionsResponse'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/SessionsResponse'
+
+        '400':
+          description: Некорректный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        default:
+          description: Неизвестная ошибка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+
+  /sessions/{sessionId}/seats:
+    get:
+      tags:
+        - Места
+      summary: Получить список мест на сеанс
+      operationId: getSeatsBySession
+
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          description: Идентификатор сеанса
+          schema:
+            type: integer
+            example: 10
+
+        - name: page
+          in: query
+          required: false
+          description: Номер страницы
+          schema:
+            type: integer
+            example: 1
+
+        - name: pageSize
+          in: query
+          required: false
+          description: Количество мест на странице
+          schema:
+            type: integer
+            example: 20
+
+      responses:
+        '200':
+          description: Список мест получен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatsResponse'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/SeatsResponse'
+
+        '404':
+          description: Сеанс не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        default:
+          description: Неизвестная ошибка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+
+  /bookings:
+    post:
+      tags:
+        - Бронирования
+      summary: Забронировать место
+      operationId: createBooking
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+
+      responses:
+        '201':
+          description: Бронь успешно создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+
+        '400':
+          description: Ошибка валидации или место уже занято
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '404':
+          description: Сеанс или место не найдены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '409':
+          description: Конфликт бронирования (место уже забронировано)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        default:
+          description: Неизвестная ошибка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+
+  /bookings/{bookingId}:
+    delete:
+      tags:
+        - Бронирования
+      summary: Отменить бронь
+      operationId: cancelBooking
+
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          description: Идентификатор брони
+          schema:
+            type: integer
+            example: 25
+
+      responses:
+        '200':
+          description: Бронь успешно отменена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Бронь отменена
+
+        '404':
+          description: Бронь не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '409':
+          description: Бронь уже была отменена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        default:
+          description: Неизвестная ошибка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+
+  /sessions/{sessionId}:
+    patch:
+      tags:
+        - Администрирование
+        - Сеансы
+      summary: Изменить время сеанса
+      description: Доступно только администратору
+      operationId: updateSessionTime
+
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          description: Идентификатор сеанса
+          schema:
+            type: integer
+            example: 10
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSessionRequest'
+
+      responses:
+        '200':
+          description: Время сеанса успешно обновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Session'
+
+        '400':
+          description: Неверный формат даты
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '403':
+          description: Доступ запрещён (не администратор)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '404':
+          description: Сеанс не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+        default:
+          description: Неизвестная ошибка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+
+components:
+
+  schemas:
+
+    SessionsResponse:
+      type: object
+      description: Ответ со списком сеансов и параметрами пагинации
+      properties:
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Session'
+      example:
+        page: 1
+        pageSize: 10
+        total: 25
+        sessions:
+          - id: 10
+            movie_id: 5
+            hall_id: 2
+            start_time: "2026-03-01T18:00:00"
+            price: 350
+
+    SeatsResponse:
+      type: object
+      description: Ответ со списком мест и параметрами пагинации
+      properties:
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeatStatus'
+
+    Session:
+      type: object
+      description: Информация о сеансе фильма
+      properties:
+        id:
+          type: integer
+        movie_id:
+          type: integer
+        hall_id:
+          type: integer
+        start_time:
+          type: string
+          format: date-time
+        price:
+          type: number
+          format: float
+
+    SeatStatus:
+      type: object
+      description: Статус места на сеансе
+      properties:
+        seat_id:
+          type: integer
+        row_number:
+          type: integer
+        seat_number:
+          type: integer
+        status:
+          type: string
+          enum: [free, booked]
+
+    CreateBookingRequest:
+      type: object
+      required:
+        - session_id
+        - seat_id
+        - customer_name
+        - customer_email
+      properties:
+        session_id:
+          type: integer
+        seat_id:
+          type: integer
+        customer_name:
+          type: string
+        customer_email:
+          type: string
+          format: email
+
+    BookingResponse:
+      type: object
+      description: Ответ при успешном создании бронирования
+      properties:
+        booking_id:
+          type: integer
+        status:
+          type: string
+          enum: [active]
+        message:
+          type: string
+
+    UpdateSessionRequest:
+      type: object
+      required:
+        - start_time
+      properties:
+        start_time:
+          type: string
+          format: date-time
+          example: "2026-03-01T18:00:00"
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: integer
+          example: 404
+        message:
+          type: string
+          example: Ресурс не найден
